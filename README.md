@@ -135,10 +135,44 @@ works, with weaker garment boxes.
 Crop padding, CLIP model name and `top_k` live in
 [`week4/config/search_config.yaml`](week4/config/search_config.yaml).
 
+## Retrieval evaluation
+
+[`week4/src/evaluate_retrieval.py`](week4/src/evaluate_retrieval.py) scores search
+against the dataset's human labels (9 garment classes); results are written to
+[`week4/eval/retrieval_eval.json`](week4/eval/retrieval_eval.json).
+
+- **Ground truth.** Each indexed crop takes the class of the labelled box it overlaps
+  most (IoU ≥ 0.5): 1,436 of 1,517 crops match. Unmatched crops count as wrong for
+  every query.
+- **Text queries.** `"a photo of a {class}"` for the 8 classes present in the index
+  (`shoes` has no train labels and is excluded).
+- **Image queries.** The 599 labelled boxes in the valid and test splits, which are
+  not in the index.
+- **Recall@K** here is the share of queries with at least one same-class item in the
+  top K.
+
+| Metric | Text | Image, 0% padding | Image, 10% padding |
+| --- | ---: | ---: | ---: |
+| P@1 | 0.50 | 0.50 | 0.53 |
+| P@5 | 0.55 | 0.44 | 0.47 |
+| Recall@5 | – | 0.80 | 0.82 |
+| Recall@10 | – | 0.91 | 0.90 |
+| Mean top-1 cosine | 0.31 | 0.89 | 0.89 |
+
+- The padding comparison re-embeds both the index and the queries at each setting.
+  10% padding raises P@5 by 3.2 points and Recall@5 by 1.8 points, but lowers
+  Recall@10 by 1.0 point, and jacket drops from 0.41 to 0.33 P@5.
+- Text and image queries land on very different cosine scales (0.31 vs 0.89), so
+  their scores cannot be mixed in one ranking without normalisation.
+- Weakest classes: shirt (P@5 0.28), jacket and coat — the same pairs YOLO confused.
+
+This is class-level relevance from one deterministic run, not a judgement of style
+or attribute match.
+
 ## What this does not claim
 
-- **No retrieval quality metric.** There is no labelled evaluation set, so no
-  Recall@K and no measured precision. Result quality has only been inspected by eye.
+- **No style-level relevance.** The evaluation above checks garment class only;
+  whether results match colour, material or style has only been inspected by eye.
 - **No latency benchmark.** Per-stage timings for detection, embedding, search and
   the API hop have not been measured repeatedly.
 - **Not deployed.** Streamlit (8501) to FastAPI (8000) was verified locally only. No
@@ -148,8 +182,8 @@ Crop padding, CLIP model name and `top_k` live in
   (15 cases, no model dependencies), but the pipeline has not been run end to end on
   a second machine or a clean environment.
 
-Next in line: a labelled evaluation set with Recall@K and an error taxonomy, then
-repeated per-stage latency measurement.
+Next in line: an error taxonomy for the coat/jacket and shirt/t-shirt confusions,
+attribute-level relevance labels, then repeated per-stage latency measurement.
 
 ## Background reading (Korean)
 
